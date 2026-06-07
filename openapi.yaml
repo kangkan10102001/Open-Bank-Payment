@@ -1,0 +1,249 @@
+openapi: 3.1.0
+info:
+  title: Open Banking Payment Integration API
+  version: 1.0.0
+  description: PSD2-compliant bank-to-bank payment initiation API with OAuth2, SCA, webhooks, and audit logging.
+  contact:
+    name: Kangkan Patowary
+    url: https://github.com/kangkan10102001
+
+servers:
+  - url: https://api.paybridge.example.com
+    description: Production
+  - url: http://localhost:3000
+    description: Local development
+
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/authorize:
+    get:
+      summary: Initiate OAuth2 authorization (PKCE)
+      tags: [Auth]
+      security: []
+      parameters:
+        - in: query
+          name: scope
+          schema: { type: string, default: "openid payments" }
+        - in: query
+          name: state
+          schema: { type: string }
+      responses:
+        "302":
+          description: Redirect to bank authorization page
+
+  /auth/token:
+    post:
+      summary: Exchange authorization code for tokens
+      tags: [Auth]
+      security: []
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, code, code_verifier]
+              properties:
+                grant_type:    { type: string, enum: [authorization_code, refresh_token] }
+                code:          { type: string }
+                code_verifier: { type: string }
+                refresh_token: { type: string }
+      responses:
+        "200":
+          description: Tokens issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+
+  /payments:
+    post:
+      summary: Initiate a payment
+      tags: [Payments]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InitiatePaymentRequest" }
+      responses:
+        "201":
+          description: Payment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+    get:
+      summary: List payments
+      tags: [Payments]
+      parameters:
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: limit,  schema: { type: integer, default: 20 } }
+        - { in: query, name: offset, schema: { type: integer, default: 0  } }
+        - { in: query, name: from,   schema: { type: string, format: date-time } }
+        - { in: query, name: to,     schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Paginated list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:   { type: array, items: { $ref: "#/components/schemas/Payment" } }
+                  total:  { type: integer }
+                  limit:  { type: integer }
+                  offset: { type: integer }
+
+  /payments/{id}:
+    get:
+      summary: Get payment status
+      tags: [Payments]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /receipts/{txnId}:
+    get:
+      summary: Get payment receipt
+      tags: [Payments]
+      parameters:
+        - { in: path, name: txnId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+
+  /webhooks:
+    post:
+      summary: Register a webhook endpoint
+      tags: [Webhooks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterWebhookRequest" }
+      responses:
+        "201":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+
+    get:
+      summary: List registered webhooks
+      tags: [Webhooks]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Webhook" }
+
+  /webhooks/{id}:
+    delete:
+      summary: Delete a webhook
+      tags: [Webhooks]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    InitiatePaymentRequest:
+      type: object
+      required: [amount, currency, creditor_iban, creditor_name, reference]
+      properties:
+        amount:         { type: integer, description: "Amount in minor units (pence)" }
+        currency:       { type: string, example: GBP }
+        creditor_iban:  { type: string, example: "GB29NWBK60161331926819" }
+        creditor_name:  { type: string }
+        reference:      { type: string, maxLength: 35 }
+        end_to_end_ref: { type: string }
+
+    Payment:
+      type: object
+      properties:
+        id:            { type: string }
+        status:        { type: string, enum: [PENDING, PROCESSING, SETTLED, FAILED, CANCELLED] }
+        amount:        { type: integer }
+        currency:      { type: string }
+        creditor_iban: { type: string }
+        creditor_name: { type: string }
+        reference:     { type: string }
+        bank_ref:      { type: string }
+        created_at:    { type: string, format: date-time }
+        updated_at:    { type: string, format: date-time }
+
+    Receipt:
+      type: object
+      properties:
+        receipt_id:    { type: string }
+        payment_id:    { type: string }
+        status:        { type: string }
+        amount:        { type: string }
+        currency:      { type: string }
+        creditor_iban: { type: string }
+        reference:     { type: string }
+        issued_at:     { type: string, format: date-time }
+
+    TokenResponse:
+      type: object
+      properties:
+        access_token:  { type: string }
+        refresh_token: { type: string }
+        token_type:    { type: string, example: Bearer }
+        expires_in:    { type: integer }
+
+    RegisterWebhookRequest:
+      type: object
+      required: [url, events]
+      properties:
+        url:         { type: string, format: uri }
+        events:      { type: array, items: { type: string } }
+        description: { type: string }
+
+    Webhook:
+      type: object
+      properties:
+        id:         { type: string }
+        url:        { type: string }
+        events:     { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:   { type: string }
+              details: { type: array }

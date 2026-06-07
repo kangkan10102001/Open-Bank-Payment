@@ -1,0 +1,154 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: openbanking
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../../services/payment-service/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  auth-service:
+    build:
+      context: ../../services/auth-service
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - AUTH_SERVICE_PORT=3001
+      - DB_HOST=postgres
+      - DB_NAME=openbanking
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - REDIS_URL=redis://redis:6379
+      - OPEN_BANKING_BASE_URL=${OPEN_BANKING_BASE_URL:-https://sandbox.openbanking.example.com}
+      - OAUTH2_CLIENT_ID=${OAUTH2_CLIENT_ID}
+      - OAUTH2_CLIENT_SECRET=${OAUTH2_CLIENT_SECRET}
+      - OAUTH2_REDIRECT_URI=${OAUTH2_REDIRECT_URI:-http://localhost:3001/auth/callback}
+      - JWT_PRIVATE_KEY_PATH=/app/keys/private.pem
+      - JWT_PUBLIC_KEY_PATH=/app/keys/public.pem
+    volumes:
+      - ../../keys:/app/keys:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis:    { condition: service_healthy }
+    restart: unless-stopped
+
+  payment-service:
+    build:
+      context: ../../services/payment-service
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=development
+      - PAYMENT_SERVICE_PORT=3002
+      - DB_HOST=postgres
+      - DB_NAME=openbanking
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - REDIS_URL=redis://redis:6379
+      - OPEN_BANKING_BASE_URL=${OPEN_BANKING_BASE_URL}
+      - WEBHOOK_SERVICE_URL=http://webhook-service:8000
+      - INTERNAL_API_KEY=internal-secret
+      - JWT_PUBLIC_KEY_PATH=/app/keys/public.pem
+    volumes:
+      - ../../keys:/app/keys:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  payout-service:
+    build:
+      context: ../../services/payout-service
+      dockerfile: Dockerfile
+    ports:
+      - "3003:3003"
+    environment:
+      - NODE_ENV=development
+      - PAYOUT_SERVICE_PORT=3003
+      - DB_HOST=postgres
+      - DB_NAME=openbanking
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - JWT_PUBLIC_KEY_PATH=/app/keys/public.pem
+    volumes:
+      - ../../keys:/app/keys:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  webhook-service:
+    build:
+      context: ../../services/webhook-service
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres/openbanking
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-changeme}
+      - WEBHOOK_MAX_RETRIES=5
+      - INTERNAL_API_KEY=internal-secret
+      - LOG_LEVEL=info
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ../../gateway
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      - PAYMENT_SERVICE_URL=http://payment-service:3002
+      - PAYOUT_SERVICE_URL=http://payout-service:3003
+      - WEBHOOK_SERVICE_URL=http://webhook-service:8000
+      - JWT_PUBLIC_KEY_PATH=/app/keys/public.pem
+      - CORS_ORIGINS=http://localhost:5173
+    volumes:
+      - ../../keys:/app/keys:ro
+    depends_on:
+      - auth-service
+      - payment-service
+      - payout-service
+      - webhook-service
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:3000
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
