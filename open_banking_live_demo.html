@@ -1,0 +1,575 @@
+
+<h2 class="sr-only">Open Banking Payment Integration — live interactive demo simulating OAuth2, payment initiation, webhook delivery, and audit logging</h2>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0e17;--bg2:#131722;--bg3:#1a1f2e;--bg4:#1f2538;
+  --bd:#252b3d;--bd2:#2e3650;
+  --txt:#e2e5f0;--txt2:#7b85a3;--txt3:#454e66;
+  --g:#00d68f;--g2:#00a86e;--g3:#00241a;
+  --b:#4a9eff;--b2:#1a6fd4;--b3:#081d3d;
+  --a:#f5a623;--a2:#c07000;--a3:#2a1800;
+  --r:#ff5a68;--r2:#cc1f2f;--r3:#2a050a;
+  --p:#9b80ff;--p2:#6b50cc;--p3:#15083d;
+  --mono:'IBM Plex Mono',monospace;
+  --r8:8px;--r12:12px
+}
+body{background:var(--bg);color:var(--txt);font-family:'Syne','Segoe UI',sans-serif;font-size:13px;min-height:100vh;padding:0}
+
+.shell{display:grid;grid-template-columns:190px 1fr;min-height:580px}
+
+.side{background:var(--bg2);border-right:1px solid var(--bd);padding:0;display:flex;flex-direction:column}
+.logo{padding:16px;border-bottom:1px solid var(--bd);font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+.logo-dot{width:28px;height:28px;background:var(--g);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.logo-dot i{font-size:15px;color:#000}
+.nav-lbl{font-size:9px;color:var(--txt3);letter-spacing:.1em;padding:10px 14px 4px;font-family:var(--mono)}
+.nv{display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;transition:all .12s;color:var(--txt2);font-size:12px}
+.nv:hover{background:var(--bg3);color:var(--txt)}
+.nv.on{background:linear-gradient(90deg,var(--g3),transparent);color:var(--g);border-left:2px solid var(--g);padding-left:12px}
+.nv i{font-size:15px;width:16px;text-align:center}
+.env{margin-top:auto;padding:12px 14px;border-top:1px solid var(--bd)}
+.epill{background:var(--g3);color:var(--g);font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:4px;display:inline-flex;align-items:center;gap:5px}
+.edot{width:5px;height:5px;background:var(--g);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.main{background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--bd);padding:0 18px;display:flex;align-items:center;height:46px;gap:12px}
+.topbar-title{font-size:14px;font-weight:600;flex:1}
+.tbtn{padding:4px 10px;background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);font-size:11px;color:var(--txt2);cursor:pointer;font-family:var(--mono);transition:all .12s}
+.tbtn:hover{color:var(--g);border-color:var(--g)}
+
+.view{display:none;flex:1;padding:16px;overflow-y:auto;flex-direction:column;gap:12px}
+.view.on{display:flex}
+
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.scard{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r12);padding:14px;position:relative;overflow:hidden}
+.scard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.scard.g::before{background:var(--g)}.scard.b::before{background:var(--b)}.scard.a::before{background:var(--a)}.scard.r::before{background:var(--r)}
+.slbl{font-size:10px;color:var(--txt3);font-family:var(--mono);letter-spacing:.05em;margin-bottom:6px}
+.sval{font-size:22px;font-weight:700;line-height:1}
+.sval.g{color:var(--g)}.sval.b{color:var(--b)}.sval.a{color:var(--a)}.sval.r{color:var(--r)}
+.sdelta{font-size:10px;margin-top:4px;font-family:var(--mono)}
+.up{color:var(--g2)}.dn{color:var(--r2)}
+
+.panel{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r12);overflow:hidden}
+.ph{padding:11px 14px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
+.ph i{font-size:16px}.pa{margin-left:auto;font-size:10px;color:var(--b);cursor:pointer;font-family:var(--mono)}
+
+.trow{display:grid;grid-template-columns:36px 1fr auto auto;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--bd);cursor:pointer;transition:background .1s}
+.trow:hover{background:var(--bg3)}.trow:last-child{border:none}
+.tico{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.tico.g{background:var(--g3);color:var(--g)}.tico.b{background:var(--b3);color:var(--b)}.tico.r{background:var(--r3);color:var(--r)}.tico.a{background:var(--a3);color:var(--a)}
+.tname{font-size:12px;font-weight:500}.tid{font-size:9px;color:var(--txt3);font-family:var(--mono);margin-top:1px}
+.tamt{font-size:12px;font-weight:600;text-align:right}.tamt.cr{color:var(--g)}.tamt.dr{color:var(--txt)}
+.pill{font-size:9px;font-family:var(--mono);padding:2px 6px;border-radius:8px;white-space:nowrap}
+.pg{background:var(--g3);color:var(--g)}.pb{background:var(--b3);color:var(--b)}.pa2{background:var(--a3);color:var(--a)}.pr{background:var(--r3);color:var(--r)}
+
+.two{display:grid;grid-template-columns:1fr 300px;gap:12px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:55px;padding:12px 14px 0}
+.bar{flex:1;border-radius:2px 2px 0 0;position:relative;cursor:pointer;background:var(--bg4)}
+.bar-f{position:absolute;bottom:0;left:0;right:0;border-radius:2px 2px 0 0;background:var(--g2);transition:height .4s}
+.bar.hi .bar-f{background:var(--g)}
+.blbls{display:flex;gap:3px;padding:4px 14px 10px}
+.blbl{flex:1;text-align:center;font-size:8px;color:var(--txt3);font-family:var(--mono);overflow:hidden}
+
+.step{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bd)}
+.step:last-child{border:none}
+.snum{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-family:var(--mono);flex-shrink:0;border:1.5px solid var(--bd2);color:var(--txt3);background:var(--bg)}
+.step.done .snum{border-color:var(--g);color:var(--g);background:var(--g3)}
+.step.act .snum{border-color:var(--b);color:var(--b);background:var(--b3)}
+.stitle{font-size:11px;font-weight:600;margin-bottom:2px}
+.sdesc{font-size:10px;color:var(--txt3);line-height:1.5}
+.smeta{font-size:9px;font-family:var(--mono);margin-top:3px}
+.step.done .smeta{color:var(--g2)}.step.act .smeta{color:var(--b2)}
+
+.wrow{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--bd)}
+.wrow:last-child{border:none}
+.wdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.wevt{font-size:11px;font-family:var(--mono);color:var(--b)}
+.wtime{font-size:9px;color:var(--txt3);font-family:var(--mono)}
+.wcode{font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:4px;margin-left:auto}
+
+.arow{display:flex;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--bd);font-size:10px}
+.arow:last-child{border:none}
+.atime{color:var(--txt3);font-family:var(--mono);width:52px;flex-shrink:0}
+.aactor{color:var(--b);font-family:var(--mono);width:80px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aact{color:var(--txt2);flex:1}
+
+.code-block{background:var(--bg);border:1px solid var(--bd);border-radius:var(--r8);padding:10px 12px;font-family:var(--mono);font-size:10px;line-height:1.65}
+.ck{color:var(--b)}.cv{color:var(--a)}.cs{color:var(--g)}.cn{color:var(--p)}
+
+.flow-wrap{padding:14px}
+.flow-row{display:flex;align-items:center;gap:0;margin-bottom:10px}
+.fbox{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);padding:8px 10px;font-size:10px;text-align:center;flex:1;min-width:0}
+.fbox .ft{font-weight:600;margin-bottom:2px;font-size:11px}
+.fbox .fs{color:var(--txt3);font-size:9px;font-family:var(--mono)}
+.farr{color:var(--txt3);font-size:18px;padding:0 4px;flex-shrink:0}
+.fbox.g{border-color:var(--g);background:var(--g3)}.fbox.g .ft{color:var(--g)}
+.fbox.b{border-color:var(--b);background:var(--b3)}.fbox.b .ft{color:var(--b)}
+.fbox.a{border-color:var(--a);background:var(--a3)}.fbox.a .ft{color:var(--a)}
+.fbox.p{border-color:var(--p);background:var(--p3)}.fbox.p .ft{color:var(--p)}
+
+.pay-form{padding:14px;display:flex;flex-direction:column;gap:10px}
+.fld label{display:block;font-size:10px;color:var(--txt3);font-family:var(--mono);margin-bottom:4px}
+.fld input,.fld select{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:var(--r8);padding:7px 10px;color:var(--txt);font-size:12px;font-family:inherit;outline:none;transition:border-color .15s}
+.fld input:focus,.fld select:focus{border-color:var(--g)}
+.fld select option{background:var(--bg2)}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pay-btn{background:var(--g);color:#000;border:none;border-radius:var(--r8);padding:10px;font-size:13px;font-weight:700;cursor:pointer;transition:all .15s;width:100%}
+.pay-btn:hover{background:var(--g2)}
+.pay-btn:disabled{background:var(--bg4);color:var(--txt3);cursor:not-allowed}
+.status-bar{padding:8px 12px;border-radius:var(--r8);font-size:11px;font-family:var(--mono);display:none;align-items:center;gap:8px}
+.status-bar.show{display:flex}
+.status-bar.proc{background:var(--b3);color:var(--b);border:1px solid var(--b2)}
+.status-bar.ok{background:var(--g3);color:var(--g);border:1px solid var(--g2)}
+.status-bar.fail{background:var(--r3);color:var(--r);border:1px solid var(--r2)}
+.spin{animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.krow{display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--bd)}
+.krow:last-child{border:none}
+.klbl{font-size:10px;color:var(--txt3);font-family:var(--mono);width:68px;flex-shrink:0}
+.kval{flex:1;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font-size:10px;font-family:var(--mono);color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbtn{width:24px;height:24px;background:var(--bg3);border:1px solid var(--bd);border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--txt3);font-size:12px;transition:all .12s;flex-shrink:0}
+.kbtn:hover{color:var(--g);border-color:var(--g)}
+
+.live-badge{display:inline-flex;align-items:center;gap:5px;background:var(--r3);color:var(--r);font-size:10px;font-family:var(--mono);padding:2px 8px;border-radius:4px}
+.live-d{width:5px;height:5px;background:var(--r);border-radius:50%;animation:pulse 1s infinite}
+</style>
+
+<div class="shell">
+  <div class="side">
+    <div class="logo">
+      <div class="logo-dot"><i class="ti ti-currency-pound" aria-hidden="true"></i></div>
+      PayBridge
+    </div>
+    <div class="nav-lbl">OVERVIEW</div>
+    <div class="nv on" onclick="go('dash',this)"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Dashboard</div>
+    <div class="nv" onclick="go('pay',this)"><i class="ti ti-send" aria-hidden="true"></i>New Payment</div>
+    <div class="nv" onclick="go('txns',this)"><i class="ti ti-arrows-exchange" aria-hidden="true"></i>Transactions</div>
+    <div class="nav-lbl">DEVELOPER</div>
+    <div class="nv" onclick="go('auth',this)"><i class="ti ti-lock" aria-hidden="true"></i>OAuth2 Flow</div>
+    <div class="nv" onclick="go('hooks',this)"><i class="ti ti-webhook" aria-hidden="true"></i>Webhooks</div>
+    <div class="nv" onclick="go('audit',this)"><i class="ti ti-file-text" aria-hidden="true"></i>Audit Log</div>
+    <div class="nv" onclick="go('keys',this)"><i class="ti ti-key" aria-hidden="true"></i>API Keys</div>
+    <div class="env"><div class="epill"><span class="edot"></span>LIVE</div><div style="font-size:9px;color:var(--txt3);font-family:var(--mono);margin-top:5px">demo · eu-west-1</div></div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="ttl">Dashboard</div>
+      <div class="live-badge"><span class="live-d"></span>LIVE</div>
+      <div class="tbtn" onclick="addTxn()"><i class="ti ti-plus" aria-hidden="true"></i> Simulate txn</div>
+      <div class="tbtn" id="vol-val" style="color:var(--g);border-color:var(--g)">£2.84M vol</div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="view on" id="v-dash">
+      <div class="grid4">
+        <div class="scard g"><div class="slbl">TOTAL VOLUME</div><div class="sval g" id="sv-vol">£2.84M</div><div class="sdelta up">↑ +12.4% this week</div></div>
+        <div class="scard b"><div class="slbl">TRANSACTIONS</div><div class="sval b" id="sv-txn">14,392</div><div class="sdelta up">↑ +8.1% this week</div></div>
+        <div class="scard a"><div class="slbl">SUCCESS RATE</div><div class="sval a" id="sv-sr">98.7%</div><div class="sdelta dn">↓ −0.3% vs last week</div></div>
+        <div class="scard r"><div class="slbl">FAILED</div><div class="sval r" id="sv-fail">187</div><div class="sdelta up">↑ +2 today</div></div>
+      </div>
+      <div class="two">
+        <div class="panel">
+          <div class="ph"><i class="ti ti-chart-bar" style="color:var(--g)" aria-hidden="true"></i>Payment Volume (7d)<span class="pa" onclick="go('txns',document.querySelectorAll('.nv')[2])">See all →</span></div>
+          <div class="bars" id="bars"></div>
+          <div class="blbls" id="blbls"></div>
+          <div id="live-feed"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="panel">
+            <div class="ph"><i class="ti ti-lock" style="color:var(--p)" aria-hidden="true"></i>OAuth2 + SCA</div>
+            <div class="step done"><div class="snum">✓</div><div><div class="stitle">Registration</div><div class="sdesc">eIDAS cert enrolled</div><div class="smeta">✓ exp 2027-03</div></div></div>
+            <div class="step done"><div class="snum">✓</div><div><div class="stitle">Authorization</div><div class="sdesc">PKCE code challenge sent</div><div class="smeta">✓ scope: payments</div></div></div>
+            <div class="step act"><div class="snum">3</div><div><div class="stitle">SCA Challenge</div><div class="sdesc">Biometric push awaiting user</div><div class="smeta">⟳ pending…</div></div></div>
+            <div class="step"><div class="snum">4</div><div><div class="stitle">Token Exchange</div><div class="sdesc">Auth code → access token</div></div></div>
+            <div class="step"><div class="snum">5</div><div><div class="stitle">Payment Init</div><div class="sdesc">Signed JWS submitted</div></div></div>
+          </div>
+          <div class="panel">
+            <div class="ph"><i class="ti ti-webhook" style="color:var(--a)" aria-hidden="true"></i>Webhooks<span class="pa" onclick="go('hooks',document.querySelectorAll('.nv')[4])">Config →</span></div>
+            <div id="wh-feed"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEW PAYMENT -->
+    <div class="view" id="v-pay">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="panel">
+          <div class="ph"><i class="ti ti-send" style="color:var(--g)" aria-hidden="true"></i>Initiate Payment</div>
+          <div class="pay-form">
+            <div class="fld"><label>SOURCE BANK</label>
+              <select id="src-bank">
+                <option>Barclays — GB29 BARC 0000 •••• 1234</option>
+                <option>NatWest — GB29 NWBK 0000 •••• 5678</option>
+                <option>HSBC — GB29 HSBC 0000 •••• 9012</option>
+              </select>
+            </div>
+            <div class="fld"><label>CREDITOR IBAN</label><input id="iban" value="GB29NWBK60161331926819" placeholder="GB29NWBK..."/></div>
+            <div class="fld"><label>BENEFICIARY NAME</label><input id="bname" value="Acme Corp Ltd"/></div>
+            <div class="fg2">
+              <div class="fld"><label>AMOUNT (£)</label><input id="amt" type="number" value="1500" min="1"/></div>
+              <div class="fld"><label>REFERENCE</label><input id="ref" value="INV-2026-042"/></div>
+            </div>
+            <div class="fld"><label>IDEMPOTENCY KEY</label><input id="idem" value="idem_7x9kp2mf" style="font-family:var(--mono);font-size:10px"/></div>
+            <div class="status-bar" id="pay-status"></div>
+            <button class="pay-btn" id="pay-btn" onclick="doPayment()">
+              <i class="ti ti-lock" aria-hidden="true"></i> Authorise & Send Payment
+            </button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="panel">
+            <div class="ph"><i class="ti ti-code" style="color:var(--b)" aria-hidden="true"></i>Live API Request</div>
+            <div style="padding:10px 14px">
+              <div class="code-block" id="req-preview">
+<span class="ck">POST</span> <span class="cs">/v1/payments</span>
+<span class="ck">Authorization:</span> <span class="cv">Bearer eyJhbGci...</span>
+<span class="ck">Idempotency-Key:</span> <span class="cv">idem_7x9kp2mf</span>
+{
+  <span class="ck">"amount"</span>: <span class="cn">150000</span>,
+  <span class="ck">"currency"</span>: <span class="cs">"GBP"</span>,
+  <span class="ck">"creditor_iban"</span>: <span class="cs">"GB29NWBK..."</span>,
+  <span class="ck">"reference"</span>: <span class="cs">"INV-2026-042"</span>
+}</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph"><i class="ti ti-receipt" style="color:var(--a)" aria-hidden="true"></i>API Response</div>
+            <div style="padding:10px 14px">
+              <div class="code-block" id="res-preview" style="color:var(--txt3)">Waiting for payment initiation…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS -->
+    <div class="view" id="v-txns">
+      <div class="panel">
+        <div class="ph"><i class="ti ti-arrows-exchange" style="color:var(--b)" aria-hidden="true"></i>All Transactions<span class="pa" id="txn-count">14,392 total</span></div>
+        <div id="txn-list"></div>
+      </div>
+    </div>
+
+    <!-- AUTH FLOW -->
+    <div class="view" id="v-auth">
+      <div class="panel">
+        <div class="ph"><i class="ti ti-lock" style="color:var(--p)" aria-hidden="true"></i>OAuth2 Authorization Code + PKCE Flow</div>
+        <div class="flow-wrap">
+          <div class="flow-row">
+            <div class="fbox b"><div class="ft">Client App</div><div class="fs">your service</div></div>
+            <div class="farr"><i class="ti ti-arrow-right" aria-hidden="true"></i></div>
+            <div class="fbox p"><div class="ft">Auth Server</div><div class="fs">PKCE challenge</div></div>
+            <div class="farr"><i class="ti ti-arrow-right" aria-hidden="true"></i></div>
+            <div class="fbox a"><div class="ft">Bank IdP</div><div class="fs">SCA / biometric</div></div>
+            <div class="farr"><i class="ti ti-arrow-right" aria-hidden="true"></i></div>
+            <div class="fbox g"><div class="ft">Token</div><div class="fs">access + refresh</div></div>
+          </div>
+          <div style="padding:0 4px">
+            <div style="font-size:10px;color:var(--txt3);margin:10px 0 8px;font-family:var(--mono)">PKCE exchange</div>
+            <div class="code-block">
+<span class="ck">GET</span> <span class="cs">/auth/authorize</span>
+  ?response_type=<span class="cv">code</span>
+  &client_id=<span class="cv">pb_live_cid_9f3k</span>
+  &scope=<span class="cv">openid payments</span>
+  &code_challenge=<span class="cn">Qn3...xZ8</span>   <span style="color:var(--txt3)">← SHA-256 of verifier</span>
+  &code_challenge_method=<span class="cv">S256</span>
+
+<span style="color:var(--txt3)">→ user authenticates + SCA biometric →</span>
+
+<span class="ck">POST</span> <span class="cs">/auth/token</span>
+  grant_type=<span class="cv">authorization_code</span>
+  &code=<span class="cn">AUTH_CODE</span>
+  &code_verifier=<span class="cn">ORIGINAL_RANDOM</span>
+
+<span style="color:var(--txt3)">← 200 OK</span>
+{
+  <span class="ck">"access_token"</span>: <span class="cs">"eyJhbGci..."</span>,
+  <span class="ck">"token_type"</span>: <span class="cs">"Bearer"</span>,
+  <span class="ck">"expires_in"</span>: <span class="cn">90</span>
+}
+            </div>
+            <div style="margin-top:10px;padding:8px 10px;background:var(--p3);border:1px solid var(--p2);border-radius:var(--r8);font-size:10px;color:#c4b3ff">
+              <i class="ti ti-shield-check" aria-hidden="true"></i> Strong Customer Authentication enforced — PSD2 / Open Banking UK compliant. Tokens expire in 90 seconds. Refresh token valid 7 days.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEBHOOKS -->
+    <div class="view" id="v-hooks">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="panel">
+          <div class="ph"><i class="ti ti-webhook" style="color:var(--a)" aria-hidden="true"></i>Registered Endpoints</div>
+          <div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
+            <div style="background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);padding:10px">
+              <div style="font-size:11px;font-family:var(--mono);color:var(--b);margin-bottom:4px">https://acme.example.com/hooks/pay</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                <span class="pill pb">payment.settled</span>
+                <span class="pill pb">payment.failed</span>
+                <span class="pill pb">payout.paid</span>
+              </div>
+            </div>
+            <div style="background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);padding:10px">
+              <div style="font-size:11px;font-family:var(--mono);color:var(--b);margin-bottom:4px">https://acme.example.com/hooks/audit</div>
+              <div style="display:flex;gap:5px"><span class="pill pg">payment.*</span><span class="pill pg">payout.*</span></div>
+            </div>
+          </div>
+          <div class="ph" style="border-top:1px solid var(--bd)"><i class="ti ti-fingerprint" style="color:var(--g)" aria-hidden="true"></i>Signature verification</div>
+          <div style="padding:10px 14px">
+            <div class="code-block">
+<span style="color:var(--txt3)">// Verify in your endpoint</span>
+<span class="ck">const</span> sig = req.headers[<span class="cs">'x-webhook-signature'</span>];
+<span class="ck">const</span> expected = hmac(<span class="cs">WEBHOOK_SECRET</span>, body);
+<span class="ck">if</span> (sig !== <span class="cs">`sha256=${expected}`</span>) {
+  <span class="cn">return</span> res.status(<span class="cn">401</span>).end();
+}
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><i class="ti ti-history" style="color:var(--b)" aria-hidden="true"></i>Delivery Log (live)<div class="live-badge" style="margin-left:auto"><span class="live-d"></span>STREAMING</div></div>
+          <div id="wh-log" style="max-height:340px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUDIT -->
+    <div class="view" id="v-audit">
+      <div class="panel">
+        <div class="ph"><i class="ti ti-file-text" style="color:var(--b)" aria-hidden="true"></i>Audit Log<span class="pa">immutable · append-only</span></div>
+        <div id="audit-list"></div>
+      </div>
+    </div>
+
+    <!-- KEYS -->
+    <div class="view" id="v-keys">
+      <div class="panel">
+        <div class="ph"><i class="ti ti-key" style="color:var(--a)" aria-hidden="true"></i>API Credentials</div>
+        <div class="krow"><div class="klbl">CLIENT ID</div><div class="kval">pb_live_cid_9f3k2mxp8w4n1q</div><div class="kbtn" onclick="copyK(this,'pb_live_cid_9f3k2mxp8w4n1q')"><i class="ti ti-copy" aria-hidden="true"></i></div></div>
+        <div class="krow"><div class="klbl">SECRET KEY</div><div class="kval" id="sk">pb_live_sk_••••••••••••</div><div class="kbtn" onclick="toggleSK(this)"><i class="ti ti-eye" aria-hidden="true"></i></div></div>
+        <div class="krow"><div class="klbl">WEBHOOK</div><div class="kval">whsec_7aTv3xLp9mK2nW4qR8</div><div class="kbtn" onclick="copyK(this,'whsec_7aTv3xLp9mK2nW4qR8')"><i class="ti ti-copy" aria-hidden="true"></i></div></div>
+        <div class="krow"><div class="klbl">BASE URL</div><div class="kval">https://api.paybridge.io/v1</div><div class="kbtn" onclick="copyK(this,'https://api.paybridge.io/v1')"><i class="ti ti-copy" aria-hidden="true"></i></div></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><i class="ti ti-terminal" style="color:var(--g)" aria-hidden="true"></i>Quick test (curl)</div>
+        <div style="padding:10px 14px">
+          <div class="code-block">
+<span style="color:var(--txt3)"># Get access token</span>
+<span class="ck">curl</span> -X POST https://api.paybridge.io/v1/auth/token \
+  -d <span class="cs">"grant_type=client_credentials"</span> \
+  -d <span class="cs">"client_id=pb_live_cid_9f3k"</span> \
+  -d <span class="cs">"client_secret=pb_live_sk_..."</span>
+
+<span style="color:var(--txt3)"># Initiate payment</span>
+<span class="ck">curl</span> -X POST https://api.paybridge.io/v1/payments \
+  -H <span class="cs">"Authorization: Bearer &lt;token&gt;"</span> \
+  -H <span class="cs">"Idempotency-Key: idem_$(uuidgen)"</span> \
+  -d <span class="cs">'{"amount":50000,"currency":"GBP",
+     "creditor_iban":"GB29NWBK...","reference":"INV-001"}'</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const txnData=[
+  {ico:'g',name:'Barclays → Lloyds',id:'txn_8k2mpx9',amt:'+£12,500.00',cls:'cr',p:'pg',lbl:'SETTLED'},
+  {ico:'b',name:'NatWest Payout',id:'txn_3n7qxw1',amt:'-£4,200.00',cls:'dr',p:'pb',lbl:'PROCESSING'},
+  {ico:'g',name:'HSBC Direct Pay',id:'txn_5r1kzm4',amt:'-£890.50',cls:'dr',p:'pg',lbl:'SETTLED'},
+  {ico:'r',name:'Santander Debit',id:'txn_2p8wxv6',amt:'-£3,100.00',cls:'dr',p:'pr',lbl:'FAILED'},
+  {ico:'a',name:'Monzo Transfer',id:'txn_9a4qnb2',amt:'+£650.00',cls:'cr',p:'pa2',lbl:'PENDING'},
+  {ico:'g',name:'Revolut B2B',id:'txn_4m8rz9q',amt:'+£7,200.00',cls:'cr',p:'pg',lbl:'SETTLED'},
+];
+
+const auditData=[
+  {t:'14:32:01',a:'svc-payments',act:'Payment initiated — txn_8k2mpx9',ok:true},
+  {t:'14:31:44',a:'svc-auth',act:'Token refresh — client pb_live',ok:true},
+  {t:'14:28:17',a:'svc-webhook',act:'Webhook dispatched — settled',ok:true},
+  {t:'14:25:03',a:'svc-payments',act:'Idempotency hit — idem_7x9kp2',ok:true},
+  {t:'14:19:55',a:'svc-payments',act:'Payment failed — txn_2p8wxv6',ok:false},
+  {t:'14:11:22',a:'svc-audit',act:'Log export requested',ok:true},
+];
+
+const whEvents=[
+  {dot:'#00d68f',ev:'payment.settled',t:'2m ago',code:'200',ok:true},
+  {dot:'#00d68f',ev:'payout.initiated',t:'5m ago',code:'200',ok:true},
+  {dot:'#ff5a68',ev:'payment.failed',t:'12m ago',code:'502',ok:false},
+  {dot:'#00d68f',ev:'webhook.test',t:'18m ago',code:'200',ok:true},
+];
+
+const bars=[42,58,35,71,89,65,78,92,55,68,84,76,90,95];
+const lbls=['M','','','T','','','W','','','T','','','F',''];
+let txnCount=14392;
+let volCents=284000000;
+
+function initBars(){
+  const c=document.getElementById('bars');
+  const l=document.getElementById('blbls');
+  const mx=Math.max(...bars);
+  c.innerHTML=bars.map((v,i)=>`<div class="bar ${i===bars.length-1?'hi':''}" title="${v}K"><div class="bar-f" style="height:${Math.round(v/mx*100)}%"></div></div>`).join('');
+  l.innerHTML=lbls.map(x=>`<div class="blbl">${x}</div>`).join('');
+}
+
+function initTxns(){
+  const el=document.getElementById('txn-list');
+  const icoMap={g:'arrow-down-left',b:'arrows-exchange',r:'x',a:'clock'};
+  el.innerHTML=txnData.map(t=>`
+    <div class="trow">
+      <div class="tico ${t.ico}"><i class="ti ti-${icoMap[t.ico]}" aria-hidden="true"></i></div>
+      <div><div class="tname">${t.name}</div><div class="tid">${t.id}</div></div>
+      <div class="tamt ${t.cls}">${t.amt}</div>
+      <div class="pill ${t.p}">${t.lbl}</div>
+    </div>`).join('');
+}
+
+function initAudit(){
+  const el=document.getElementById('audit-list');
+  el.innerHTML=auditData.map(r=>`
+    <div class="arow">
+      <div class="atime">${r.t}</div>
+      <div class="aactor">${r.a}</div>
+      <div class="aact">${r.act}</div>
+      <div class="pill ${r.ok?'pg':'pr'}">${r.ok?'200 OK':'4xx ERR'}</div>
+    </div>`).join('');
+}
+
+function initWH(){
+  const dash=document.getElementById('wh-feed');
+  const log=document.getElementById('wh-log');
+  const html=whEvents.map(w=>`
+    <div class="wrow">
+      <div class="wdot" style="background:${w.dot}"></div>
+      <div><div class="wevt">${w.ev}</div><div class="wtime">${w.t}</div></div>
+      <div class="wcode ${w.ok?'pg':'pr'}">${w.code}</div>
+    </div>`).join('');
+  if(dash) dash.innerHTML=html;
+  if(log)  log.innerHTML=html;
+}
+
+function initLiveFeed(){
+  const el=document.getElementById('live-feed');
+  el.innerHTML=txnData.slice(0,3).map(t=>`
+    <div class="trow" style="font-size:11px">
+      <div class="tico ${t.ico}" style="width:26px;height:26px;font-size:12px"><i class="ti ti-${t.ico==='g'?'arrow-down-left':t.ico==='r'?'x':'clock'}" aria-hidden="true"></i></div>
+      <div><div class="tname" style="font-size:11px">${t.name}</div><div class="tid">${t.id}</div></div>
+      <div class="tamt ${t.cls}" style="font-size:11px">${t.amt}</div>
+      <div class="pill ${t.p}">${t.lbl}</div>
+    </div>`).join('');
+}
+
+function go(id,el){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.querySelectorAll('.nv').forEach(n=>n.classList.remove('on'));
+  document.getElementById('v-'+id).classList.add('on');
+  el.classList.add('on');
+  const titles={dash:'Dashboard',pay:'New Payment',txns:'Transactions',auth:'OAuth2 / SCA Flow',hooks:'Webhooks',audit:'Audit Log',keys:'API Keys'};
+  document.getElementById('ttl').textContent=titles[id]||id;
+}
+
+let simTxns=[];
+function addTxn(){
+  const banks=['Monzo','Starling','Revolut','Tide','Metro Bank'];
+  const amounts=['+£'+Math.floor(Math.random()*5000+200).toLocaleString()+'.00','-£'+Math.floor(Math.random()*3000+100).toLocaleString()+'.00'];
+  const amtStr=amounts[Math.floor(Math.random()*2)];
+  const cr=amtStr.startsWith('+');
+  const statuses=[{p:'pg',l:'SETTLED',ico:'g'},{p:'pb',l:'PROCESSING',ico:'b'},{p:'pa2',l:'PENDING',ico:'a'}];
+  const s=statuses[Math.floor(Math.random()*statuses.length)];
+  const bank=banks[Math.floor(Math.random()*banks.length)];
+  const id='txn_'+Math.random().toString(36).slice(2,10);
+  txnCount++;
+  document.getElementById('sv-txn').textContent=txnCount.toLocaleString();
+  const val=parseInt(amtStr.replace(/[^0-9]/g,''))*100;
+  if(cr){ volCents+=val; }
+  document.getElementById('sv-vol').textContent='£'+(volCents/100/1000000).toFixed(2)+'M';
+  document.getElementById('vol-val').textContent='£'+(volCents/100/1000000).toFixed(2)+'M vol';
+  const newTxn={ico:s.ico,name:bank+' Transfer',id,amt:amtStr,cls:cr?'cr':'dr',p:s.p,lbl:s.l};
+  txnData.unshift(newTxn);
+  const icoMap={g:'arrow-down-left',b:'arrows-exchange',r:'x',a:'clock'};
+  const row=`<div class="trow" style="animation:fadeIn .4s"><div class="tico ${s.ico}"><i class="ti ti-${icoMap[s.ico]}" aria-hidden="true"></i></div><div><div class="tname">${newTxn.name}</div><div class="tid">${id}</div></div><div class="tamt ${cr?'cr':'dr'}">${amtStr}</div><div class="pill ${s.p}">${s.l}</div></div>`;
+  const tl=document.getElementById('txn-list');
+  tl.insertAdjacentHTML('afterbegin',row);
+  const now=new Date();
+  const ts=now.toTimeString().slice(0,8);
+  const al=document.getElementById('audit-list');
+  al.insertAdjacentHTML('afterbegin',`<div class="arow"><div class="atime">${ts}</div><div class="aactor">svc-payments</div><div class="aact">Payment initiated — ${id}</div><div class="pill pg">201 OK</div></div>`);
+  const wl=document.getElementById('wh-log');
+  if(wl) wl.insertAdjacentHTML('afterbegin',`<div class="wrow"><div class="wdot" style="background:#00d68f"></div><div><div class="wevt">payment.${s.l.toLowerCase()}</div><div class="wtime">just now</div></div><div class="wcode pg">200</div></div>`);
+  document.getElementById('txn-count').textContent=txnCount.toLocaleString()+' total';
+}
+
+let skShown=false;
+function toggleSK(btn){
+  skShown=!skShown;
+  document.getElementById('sk').textContent=skShown?'pb_live_sk_e9mK3pWx7nQ2rT8':'pb_live_sk_••••••••••••';
+  btn.innerHTML=`<i class="ti ti-eye${skShown?'-off':''}" aria-hidden="true"></i>`;
+}
+
+function copyK(btn,txt){
+  navigator.clipboard&&navigator.clipboard.writeText(txt).catch(()=>{});
+  const o=btn.innerHTML;btn.innerHTML='<i class="ti ti-check" aria-hidden="true"></i>';btn.style.color='var(--g)';btn.style.borderColor='var(--g)';
+  setTimeout(()=>{btn.innerHTML=o;btn.style.color='';btn.style.borderColor=''},1500);
+}
+
+function doPayment(){
+  const btn=document.getElementById('pay-btn');
+  const sb=document.getElementById('pay-status');
+  const amt=document.getElementById('amt').value;
+  const iban=document.getElementById('iban').value;
+  const bname=document.getElementById('bname').value;
+  const ref=document.getElementById('ref').value;
+  const idem=document.getElementById('idem').value;
+
+  if(!amt||!iban||!bname||!ref){
+    sb.className='status-bar show fail';sb.innerHTML='<i class="ti ti-alert-circle" aria-hidden="true"></i> All fields required';return;
+  }
+  btn.disabled=true;
+  sb.className='status-bar show proc';
+  sb.innerHTML='<span class="spin"><i class="ti ti-loader" aria-hidden="true"></i></span> Authorising with bank via OAuth2…';
+
+  document.getElementById('res-preview').innerHTML='<span style="color:var(--txt3)">Waiting for OAuth2 + SCA…</span>';
+
+  setTimeout(()=>{
+    sb.innerHTML='<span class="spin"><i class="ti ti-shield-check" aria-hidden="true"></i></span> SCA biometric confirmed — submitting to bank…';
+    document.getElementById('req-preview').innerHTML=`<span class="ck">POST</span> <span class="cs">/v1/payments</span>\n<span class="ck">Authorization:</span> <span class="cv">Bearer eyJhbGci...</span>\n<span class="ck">Idempotency-Key:</span> <span class="cv">${idem}</span>\n{\n  <span class="ck">"amount"</span>: <span class="cn">${parseInt(amt)*100}</span>,\n  <span class="ck">"currency"</span>: <span class="cs">"GBP"</span>,\n  <span class="ck">"creditor_iban"</span>: <span class="cs">"${iban.slice(0,10)}..."</span>,\n  <span class="ck">"creditor_name"</span>: <span class="cs">"${bname}"</span>,\n  <span class="ck">"reference"</span>: <span class="cs">"${ref}"</span>\n}`;
+  },1200);
+
+  setTimeout(()=>{
+    const fail=Math.random()<0.12;
+    const txnId='txn_'+Math.random().toString(36).slice(2,10);
+    if(fail){
+      sb.className='status-bar show fail';
+      sb.innerHTML='<i class="ti ti-x" aria-hidden="true"></i> Bank rejected — insufficient funds (402)';
+      document.getElementById('res-preview').innerHTML=`<span style="color:var(--r)">HTTP 402 Payment Required</span>\n{\n  <span class="ck">"error"</span>: <span class="cs">"insufficient_funds"</span>,\n  <span class="ck">"code"</span>: <span class="cn">40200</span>\n}`;
+    } else {
+      sb.className='status-bar show ok';
+      sb.innerHTML='<i class="ti ti-circle-check" aria-hidden="true"></i> Payment accepted — AcceptedSettlementInProcess';
+      document.getElementById('res-preview').innerHTML=`<span style="color:var(--g)">HTTP 201 Created</span>\n{\n  <span class="ck">"id"</span>: <span class="cs">"${txnId}"</span>,\n  <span class="ck">"status"</span>: <span class="cs">"PROCESSING"</span>,\n  <span class="ck">"amount"</span>: <span class="cn">${parseInt(amt)*100}</span>,\n  <span class="ck">"currency"</span>: <span class="cs">"GBP"</span>,\n  <span class="ck">"reference"</span>: <span class="cs">"${ref}"</span>,\n  <span class="ck">"created_at"</span>: <span class="cs">"${new Date().toISOString()}"</span>\n}`;
+      txnCount++;
+      document.getElementById('sv-txn').textContent=txnCount.toLocaleString();
+      document.getElementById('txn-count').textContent=txnCount.toLocaleString()+' total';
+      const newT={ico:'b',name:'Payment → '+bname,id:txnId,amt:'-£'+parseFloat(amt).toLocaleString()+'.00',cls:'dr',p:'pb',lbl:'PROCESSING'};
+      txnData.unshift(newT);
+      const icoMap={g:'arrow-down-left',b:'arrows-exchange',r:'x',a:'clock'};
+      document.getElementById('txn-list').insertAdjacentHTML('afterbegin',`<div class="trow"><div class="tico b"><i class="ti ti-${icoMap['b']}" aria-hidden="true"></i></div><div><div class="tname">${newT.name}</div><div class="tid">${txnId}</div></div><div class="tamt dr">-£${parseFloat(amt).toLocaleString()}.00</div><div class="pill pb">PROCESSING</div></div>`);
+      const wl=document.getElementById('wh-log');
+      if(wl) wl.insertAdjacentHTML('afterbegin',`<div class="wrow"><div class="wdot" style="background:#00d68f"></div><div><div class="wevt">payment.initiated</div><div class="wtime">just now</div></div><div class="wcode pg">200</div></div>`);
+    }
+    btn.disabled=false;
+    document.getElementById('idem').value='idem_'+Math.random().toString(36).slice(2,10);
+  },3000);
+}
+
+initBars();initTxns();initAudit();initWH();initLiveFeed();
+
+setInterval(()=>{
+  if(Math.random()<0.4) addTxn();
+},8000);
+</script>
